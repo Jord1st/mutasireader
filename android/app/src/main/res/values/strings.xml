@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_desc">Membaca layar DANA untuk tes mutasi (MutasiReader_Jord). Hanya membaca, tidak menekan tombol.</string>
+</resources>
