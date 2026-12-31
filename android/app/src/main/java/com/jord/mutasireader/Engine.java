@@ -39,6 +39,7 @@ public class Engine {
     public volatile int saved = 0;
 
     private final Map<String, Integer> gagal = new HashMap<>();
+    private String namaAkhir, hpAkhir;
     private Long base = null;       // saldo patokan
     private String cmdSeen = "", cmdActive = "";
     private boolean needScan = true;
@@ -172,18 +173,25 @@ public class Engine {
         Long saldo = refreshSaldo();
 
         status("scan", "Baca profil");
-        Screen s = null;
-        for (int i = 0; i < 3 && s == null; i++) {
-            Screen.Node tab = d.snap().tab("Saya");
-            if (tab != null) d.click(tab);
-            s = waitFor(5000, x -> x.isSaya() && Parse.profil(x).hp != null && Parse.profil(x).saldo >= 0);
+        Parse.Profil p = bacaProfil();
+        if (p == null) {                    // sekali lagi dari Beranda
+            d.log("Profil belum kebaca, coba sekali lagi");
+            home();
+            p = bacaProfil();
         }
-        if (s == null) throw new Problem("Profil DANA gak kebaca");
-        sleep(700);
-        Screen again = d.snap();
-        if (again.isSaya() && Parse.profil(again).hp != null && Parse.profil(again).saldo >= 0) s = again;
-        Parse.Profil p = Parse.profil(s);
+        Screen s = d.snap();
+        if (p == null) {
+            StringBuilder b = new StringBuilder("Isi layar: ");
+            for (Screen.Node n : s.nodes) if (b.length() < 900) b.append(n.text.replace('\n', ' ')).append(" | ");
+            d.log(b.toString());            // cuma di log HP, gak dikirim ke web
+            throw new Problem(s.needsLogin() ? "DANA minta login atau PIN"
+                    : !s.dana ? "DANA ketutup pas baca profil"
+                    : s.isHome() ? "Tab Saya gak kebuka"
+                    : s.isSaya() ? "Nomor HP di halaman Saya gak kebaca"
+                    : "Halaman Saya gak dikenal atau ketutup popup");
+        }
         String akun = Parse.akunId(p);
+        namaAkhir = p.nama; hpAkhir = p.hp;
         p.saldo = saldo;
         c.profil(akun, p);
 
@@ -207,6 +215,38 @@ public class Engine {
         } else { emptyRetry = 0; base = saldo; }
         status("standby", "Selesai, " + (saved - before) + " transaksi baru");
         cmdActive = cmdSeen;
+    }
+
+    /** Identitas akun wajib (nomor HP, atau nama yang sama kayak scan terakhir). Saldo dan uang masuk/keluar ditunggu, tapi gak wajib. */
+    private Parse.Profil kenal(Screen x) {
+        if (!x.dana || x.isHome() || x.isAktivitas() || x.isDetail()) return null;
+        Parse.Profil p = Parse.profil(x);
+        if (p.hp == null && hpAkhir != null && namaAkhir != null && x.isSaya() && x.has(namaAkhir)) {
+            p.hp = hpAkhir; p.nama = namaAkhir;
+        }
+        return p.hp == null || !(x.isSaya() || x.tab("Saya") != null) ? null : p;
+    }
+    private Parse.Profil bacaProfil() throws InterruptedException {
+        for (int i = 0; i < 4; i++) {
+            Screen s = d.snap();
+            if (s.needsLogin()) return null;
+            Screen.Node tab = s.tab("Saya");
+            if (tab != null) d.click(tab);
+            if (waitFor(5000, x -> kenal(x) != null) != null) {
+                Screen full = waitFor(6000, x -> {
+                    Parse.Profil q = kenal(x);
+                    return q != null && q.saldo >= 0 && q.masuk >= 0 && q.keluar >= 0;
+                });
+                sleep(700);                 // angka kadang ganti sesaat setelah muncul
+                Parse.Profil q = kenal(d.snap());
+                if (q != null) return q;
+                if (full != null) return kenal(full);
+            } else if (d.snap().isSaya()) { // mungkin halamannya lagi kegeser ke bawah
+                d.swipe(0.35, 0.80, 500);
+                sleep(1500);
+            }
+        }
+        return null;
     }
 
     private void readList(String akun) throws Exception {
