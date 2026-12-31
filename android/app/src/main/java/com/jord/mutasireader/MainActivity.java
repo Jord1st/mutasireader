@@ -77,10 +77,7 @@ public class MainActivity extends Activity {
                 ? "Layanan AKTIF. Buka DANA > Aktivitas, biarin ngescan sendiri."
                 : "Layanan BELUM aktif. Klik tombol di bawah, nyalakan MutasiReader_Jord.");
         count.setText("Transaksi terkirim: " + ReaderService.pushedCount);
-        String info = ReaderService.lastInfo;
-        String cap = ReaderService.lastCapture;
-        log.setText((info == null || info.isEmpty() ? "Belum ada aktivitas." : info)
-                + (cap == null || cap.isEmpty() ? "" : "\n\nTerakhir:\n" + cap));
+        log.setText(ReaderService.dumpLog());
     }
 
     private boolean isServiceEnabled() {

@@ -1,6 +1,9 @@
 package com.jord.mutasireader;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
@@ -13,6 +16,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -22,12 +26,24 @@ import java.util.Locale;
 
 public class ReaderService extends AccessibilityService {
 
-    // ==== status yang dibaca MainActivity ====
-    public static volatile boolean scanning = true;     // master on/off
-    public static volatile boolean autoTap = true;      // auto buka transaksi
-    public static volatile String lastInfo = "";
-    public static volatile String lastCapture = "";
+    public static volatile boolean scanning = true;
+    public static volatile boolean autoTap = true;
     public static volatile int pushedCount = 0;
+
+    private static final ArrayDeque<String> LOG = new ArrayDeque<>();
+    public static String dumpLog() {
+        synchronized (LOG) {
+            StringBuilder b = new StringBuilder();
+            for (String s : LOG) b.append(s).append("\n");
+            return b.length() == 0 ? "Belum ada aktivitas." : b.toString();
+        }
+    }
+    private void log(String s) {
+        synchronized (LOG) {
+            LOG.addFirst(new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "  " + s);
+            while (LOG.size() > 9) LOG.removeLast();
+        }
+    }
 
     private static final String PKG = "id.dana";
     private static final String DB =
@@ -47,7 +63,7 @@ public class ReaderService extends AccessibilityService {
         if (p == null || !PKG.equals(p.toString())) return;
 
         long now = System.currentTimeMillis();
-        if (now - lastHandle < 900) return;
+        if (now - lastHandle < 700) return;
         lastHandle = now;
 
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -65,7 +81,6 @@ public class ReaderService extends AccessibilityService {
         }
     }
 
-    // ================= deteksi layar =================
     private boolean isDetail(List<String> t) {
         return has(t, "Detail Transaksi") &&
                (has(t, "Total Terima") || has(t, "Total Bayar") || has(t, "Total Pembayaran"));
@@ -77,32 +92,28 @@ public class ReaderService extends AccessibilityService {
         return head && row;
     }
 
-    // ================= halaman DETAIL =================
+    // ================= DETAIL =================
     private void handleDetail(AccessibilityNodeInfo root, List<String> t, long now) {
-        // pastikan bagian yang bisa di-expand udah kebuka
-        boolean needExpand = !has(t, "ID Transaksi");
-        boolean needFee = (has(t, "Total Terima") || has(t, "Total Bayar"))
-                && !has(t, "Biaya Transaksi") && !has(t, "Jumlah Kirim");
+        boolean hasId = has(t, "ID Transaksi");
+        boolean hasFee = has(t, "Biaya Transaksi") || has(t, "Jumlah Kirim");
 
-        if (now - lastAct > 1200 && (needExpand || needFee)) {
-            if (needFee) clickByText(root, "Total Terima", "Total Bayar", "Total Pembayaran");
-            if (needExpand) clickByText(root, "Detail Transaksi");
+        if (now - lastAct > 1200 && (!hasId || !hasFee)) {
+            if (!hasFee) clickByText(root, "Total Terima", "Total Bayar", "Total Pembayaran");
+            if (!hasId) clickByText(root, "Detail Transaksi");
             lastAct = now;
-            lastInfo = sdf(now) + " buka detail…";
+            log("DETAIL: expand (id=" + hasId + " fee=" + hasFee + ")");
             return;
         }
 
-        if (needExpand) return; // belum kebuka, tunggu event berikutnya
+        if (!hasId) { log("DETAIL: ID blm muncul"); return; }
 
         String id = valueAfter(t, "ID Transaksi");
-        if (id == null || id.length() < 6) return;
-        if (doneIds.contains(id)) { goBack(now); return; }
+        if (id == null || id.length() < 6) { log("DETAIL: ID kosong"); return; }
+        if (doneIds.contains(id)) { log("DETAIL: udah ada, back"); goBack(now); return; }
 
-        // ---- ambil field ----
         String headline = findHeadline(t);
         String nama = extractName(headline);
         boolean masuk = isMasuk(headline, t);
-
         long jumlahKirim = rp(valueAfter(t, "Jumlah Kirim"));
         long biaya = rp(valueAfter(t, "Biaya Transaksi"));
         long total = rp(valueAfter(t, "Total Terima"));
@@ -111,7 +122,6 @@ public class ReaderService extends AccessibilityService {
         long nominal = jumlahKirim > 0 ? jumlahKirim : amountIn(headline);
         if (nominal == 0) nominal = total;
         if (total == 0) total = nominal;
-
         String dt = findDateTime(t);
         String waktu = timePart(dt);
         long ts = parseTs(dt, now);
@@ -130,39 +140,53 @@ public class ReaderService extends AccessibilityService {
             put(DB + "/mutasi/" + enc(id) + ".json", o.toString());
             doneIds.add(id);
             pushedCount++;
-            lastCapture = (masuk ? "MASUK " : "KELUAR ") + nama + " Rp" + nominal
-                    + (biaya > 0 ? " (fee " + biaya + ")" : "") + " #" + id;
-            lastInfo = sdf(now) + " tersimpan: " + nama + " Rp" + nominal;
+            log("SIMPAN " + (masuk ? "masuk " : "keluar ") + nama + " Rp" + nominal
+                    + (biaya > 0 ? " fee" + biaya : ""));
         } catch (Exception e) {
-            lastInfo = sdf(now) + " gagal parse";
+            log("DETAIL: gagal parse");
         }
-
         goBack(now);
     }
 
     private void goBack(long now) {
         main.postDelayed(new Runnable() {
             public void run() { performGlobalAction(GLOBAL_ACTION_BACK); }
-        }, 500);
+        }, 600);
         lastAct = now;
     }
 
-    // ================= halaman LIST =================
+    // ================= LIST =================
     private void handleList(AccessibilityNodeInfo root, List<String> t, long now) {
-        if (!autoTap) return;
-        if (now - lastAct < 1500) return;
+        if (!autoTap) { log("LIST (auto off)"); return; }
+        if (now - lastAct < 1600) return;
 
         AccessibilityNodeInfo row = findUntappedRow(root);
-        if (row != null) {
-            String sig = rowSig(row);
-            tappedSigs.add(sig);
-            AccessibilityNodeInfo click = clickableAncestor(row);
-            if (click != null) {
-                click.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                lastAct = now;
-                lastInfo = sdf(now) + " buka transaksi…";
-            }
+        if (row == null) { log("LIST: semua baris udah dibuka"); return; }
+
+        AccessibilityNodeInfo target = clickableAncestor(row);
+        String label = firstText(row);
+        tappedSigs.add(rowSig(target));
+
+        boolean ok = false;
+        if (target != null && target.isClickable()) {
+            ok = target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
+        if (!ok) ok = tapNode(target != null ? target : row);
+        lastAct = now;
+        log("LIST tap \"" + label + "\" (" + (ok ? "ok" : "gagal") + ")");
+    }
+
+    private boolean tapNode(AccessibilityNodeInfo n) {
+        try {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.width() <= 0 || r.height() <= 0) return false;
+            Path path = new Path();
+            path.moveTo(r.centerX(), r.centerY());
+            GestureDescription gd = new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(path, 0, 60)).build();
+            return dispatchGesture(gd, null, null);
+        } catch (Exception e) { return false; }
     }
 
     private AccessibilityNodeInfo findUntappedRow(AccessibilityNodeInfo node) {
@@ -173,10 +197,7 @@ public class ReaderService extends AccessibilityService {
             if (s.equals("Terima Uang") || s.equals("Kirim Uang") || s.equals("Top Up")
                     || s.startsWith("Terima transfer") || s.startsWith("Bayar")) {
                 AccessibilityNodeInfo anc = clickableAncestor(node);
-                if (anc != null) {
-                    String sig = rowSig(anc);
-                    if (!tappedSigs.contains(sig)) return node;
-                }
+                if (anc != null && !tappedSigs.contains(rowSig(anc))) return node;
             }
         }
         for (int i = 0; i < node.getChildCount(); i++) {
@@ -189,15 +210,16 @@ public class ReaderService extends AccessibilityService {
     private AccessibilityNodeInfo clickableAncestor(AccessibilityNodeInfo n) {
         AccessibilityNodeInfo cur = n;
         int up = 0;
-        while (cur != null && up < 6) {
+        while (cur != null && up < 7) {
             if (cur.isClickable()) return cur;
             cur = cur.getParent();
             up++;
         }
-        return n;
+        return n.getParent() != null ? n.getParent() : n;
     }
 
     private String rowSig(AccessibilityNodeInfo n) {
+        if (n == null) return "";
         List<String> t = new ArrayList<>();
         collectText(n, t);
         StringBuilder sb = new StringBuilder();
@@ -205,7 +227,13 @@ public class ReaderService extends AccessibilityService {
         return sb.toString();
     }
 
-    // ================= heartbeat ke /akun =================
+    private String firstText(AccessibilityNodeInfo n) {
+        List<String> t = new ArrayList<>();
+        collectText(n, t);
+        return t.isEmpty() ? "?" : t.get(0);
+    }
+
+    // ================= heartbeat =================
     private void heartbeat(long now, List<String> t) {
         if (now - lastBeat < 20000) return;
         lastBeat = now;
@@ -216,7 +244,7 @@ public class ReaderService extends AccessibilityService {
         if (lk > 0) put(DB + "/akun/limitKeluar.json", Long.toString(lk));
     }
 
-    // ================= util teks =================
+    // ================= util =================
     private void collectText(AccessibilityNodeInfo node, List<String> out) {
         if (node == null) return;
         CharSequence t = node.getText();
@@ -232,15 +260,13 @@ public class ReaderService extends AccessibilityService {
     private String valueAfter(List<String> t, String label) {
         for (int i = 0; i < t.size(); i++) {
             if (t.get(i).contains(label)) {
-                // nilai biasanya di elemen yang sama atau sesudahnya
                 for (int j = i; j < Math.min(i + 4, t.size()); j++) {
                     String s = t.get(j);
                     if (j == i) {
-                        // kalau label & nilai jadi satu string
                         String after = s.substring(s.indexOf(label) + label.length()).trim();
                         if (after.length() > 0 && !after.equals(":")) return clean(after);
-                    } else {
-                        if (s.length() > 0) return clean(s);
+                    } else if (s.length() > 0) {
+                        return clean(s);
                     }
                 }
             }
@@ -248,15 +274,13 @@ public class ReaderService extends AccessibilityService {
         return null;
     }
 
-    private String clean(String s) {
-        return s.replace(":", "").trim();
-    }
+    private String clean(String s) { return s.replace(":", "").trim(); }
 
     private long rp(String s) {
         if (s == null) return 0;
-        String digits = s.replaceAll("[^0-9]", "");
-        if (digits.length() == 0) return 0;
-        try { return Long.parseLong(digits); } catch (Exception e) { return 0; }
+        String d = s.replaceAll("[^0-9]", "");
+        if (d.length() == 0) return 0;
+        try { return Long.parseLong(d); } catch (Exception e) { return 0; }
     }
 
     private String findHeadline(List<String> t) {
@@ -267,19 +291,19 @@ public class ReaderService extends AccessibilityService {
         return null;
     }
 
-    private String extractName(String headline) {
-        if (headline == null) return null;
-        int i = headline.lastIndexOf(" dari ");
-        if (i >= 0) return headline.substring(i + 6).trim();
-        i = headline.lastIndexOf(" ke ");
-        if (i >= 0) return headline.substring(i + 4).trim();
+    private String extractName(String h) {
+        if (h == null) return null;
+        int i = h.lastIndexOf(" dari ");
+        if (i >= 0) return h.substring(i + 6).trim();
+        i = h.lastIndexOf(" ke ");
+        if (i >= 0) return h.substring(i + 4).trim();
         return null;
     }
 
-    private boolean isMasuk(String headline, List<String> t) {
-        String h = headline == null ? "" : headline.toLowerCase(Locale.US);
-        if (h.contains("terima") || h.contains("dari")) return true;
-        if (h.contains("kirim") || h.contains("bayar") || h.contains("tarik") || h.contains(" ke ")) return false;
+    private boolean isMasuk(String h, List<String> t) {
+        String s = h == null ? "" : h.toLowerCase(Locale.US);
+        if (s.contains("terima") || s.contains("dari")) return true;
+        if (s.contains("kirim") || s.contains("bayar") || s.contains("tarik") || s.contains(" ke ")) return false;
         return has(t, "Total Terima");
     }
 
@@ -291,9 +315,7 @@ public class ReaderService extends AccessibilityService {
     }
 
     private String findDateTime(List<String> t) {
-        for (String s : t) {
-            if (s.contains("\u2022") && s.matches(".*\\d{1,2}:\\d{2}.*")) return s;
-        }
+        for (String s : t) if (s.contains("\u2022") && s.matches(".*\\d{1,2}:\\d{2}.*")) return s;
         for (String s : t) if (s.matches(".*\\d{1,2}:\\d{2}.*")) return s;
         return null;
     }
@@ -301,26 +323,23 @@ public class ReaderService extends AccessibilityService {
     private String timePart(String dt) {
         if (dt == null) return null;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2}:\\d{2})").matcher(dt);
-        if (m.find()) return m.group(1);
-        return null;
+        return m.find() ? m.group(1) : null;
     }
 
     private long parseTs(String dt, long fallback) {
         if (dt == null) return fallback;
         try {
-            String[] months = {"jan","feb","mar","apr","mei","jun","jul","agu","sep","okt","nov","des"};
+            String[] mo = {"jan","feb","mar","apr","mei","jun","jul","agu","sep","okt","nov","des"};
             String low = dt.toLowerCase(Locale.US);
             java.util.regex.Matcher md = java.util.regex.Pattern.compile("(\\d{1,2})\\s+([a-z]{3})[a-z]*\\s+(\\d{4})").matcher(low);
             java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(\\d{1,2}):(\\d{2})").matcher(low);
             if (md.find() && mt.find()) {
                 int day = Integer.parseInt(md.group(1));
                 int mon = 0;
-                for (int i = 0; i < 12; i++) if (md.group(2).startsWith(months[i])) { mon = i; break; }
+                for (int i = 0; i < 12; i++) if (md.group(2).startsWith(mo[i])) { mon = i; break; }
                 int year = Integer.parseInt(md.group(3));
-                int hh = Integer.parseInt(mt.group(1));
-                int mm = Integer.parseInt(mt.group(2));
                 Calendar c = Calendar.getInstance();
-                c.set(year, mon, day, hh, mm, 0);
+                c.set(year, mon, day, Integer.parseInt(mt.group(1)), Integer.parseInt(mt.group(2)), 0);
                 return c.getTimeInMillis();
             }
         } catch (Exception ignored) {}
@@ -331,7 +350,9 @@ public class ReaderService extends AccessibilityService {
         AccessibilityNodeInfo n = findByText(root, labels);
         if (n != null) {
             AccessibilityNodeInfo c = clickableAncestor(n);
-            if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            boolean ok = false;
+            if (c != null && c.isClickable()) ok = c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (!ok) tapNode(c != null ? c : n);
         }
     }
 
@@ -349,31 +370,25 @@ public class ReaderService extends AccessibilityService {
         return null;
     }
 
-    private String sdf(long now) {
-        return new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(now));
-    }
-
     private String enc(String s) {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }
 
     // ================= HTTP =================
-    private void put(String url, String body) { send("PUT", url, body); }
-
-    private void send(final String method, final String url, final String body) {
+    private void put(String url, String body) {
+        final String u = url, b = body;
         new Thread(new Runnable() {
             public void run() {
                 HttpURLConnection c = null;
                 try {
-                    URL u = new URL(url);
-                    c = (HttpURLConnection) u.openConnection();
-                    c.setRequestMethod(method);
+                    c = (HttpURLConnection) new URL(u).openConnection();
+                    c.setRequestMethod("PUT");
                     c.setDoOutput(true);
                     c.setConnectTimeout(8000);
                     c.setReadTimeout(8000);
                     c.setRequestProperty("Content-Type", "application/json");
                     OutputStream os = c.getOutputStream();
-                    os.write(body.getBytes("UTF-8"));
+                    os.write(b.getBytes("UTF-8"));
                     os.close();
                     c.getResponseCode();
                 } catch (Exception ignored) {
