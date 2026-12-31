@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MutasiReader_Jord</title>
+<style>
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --surface-2:#fbfbfc;
+  --text:#1a1d21; --text-2:#6b7280; --text-muted:#9ca3af;
+  --border:#e8eaed; --border-strong:#d6d9de;
+  --accent:#2563eb; --bg-accent:#eff6ff; --text-accent:#1d4ed8;
+  --success:#16a34a; --bg-success:#ecfdf3; --text-success:#15803d;
+  --danger:#dc2626; --bg-danger:#fef2f2; --text-danger:#b91c1c;
+  --warning:#d97706; --bg-warning:#fffbeb; --text-warning:#b45309;
+  --radius:9px; --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --surface:#171a21; --surface-2:#1b1f27;
+    --text:#e6e8eb; --text-2:#9aa1ac; --text-muted:#6b7280;
+    --border:#272b34; --border-strong:#343a45;
+    --bg-accent:#15233d; --text-accent:#7aa7f0;
+    --bg-success:#132a1e; --text-success:#4ade80;
+    --bg-danger:#2a1515; --text-danger:#f87171;
+    --bg-warning:#2a2112; --text-warning:#fbbf24;
+  }
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;}
+button{font-family:inherit;cursor:pointer;border:0.5px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:var(--radius);padding:7px 12px;font-size:13px;transition:background .15s;}
+button:hover{background:var(--surface-2);}
+button:active{transform:scale(0.98);}
+button:disabled{opacity:.6;cursor:default;}
+input{font-family:inherit;color:var(--text);}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 48px;}
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;}
+.muted{color:var(--text-2);}
+.hidden{display:none !important;}
+
+/* login */
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;}
+#login .box{width:100%;max-width:340px;text-align:center;}
+#login .logo{width:48px;height:48px;border-radius:12px;background:var(--bg-accent);color:var(--text-accent);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:24px;}
+#login input{width:100%;height:42px;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:0 12px;background:var(--surface);margin:10px 0;font-size:15px;}
+#login button{width:100%;height:42px;background:var(--accent);color:#fff;border:none;font-size:15px;}
+#login button:hover{background:#1d4ed8;}
+#loginErr{color:var(--text-danger);font-size:13px;min-height:18px;}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand .ic{width:36px;height:36px;border-radius:9px;background:var(--bg-accent);color:var(--text-accent);display:flex;align-items:center;justify-content:center;font-size:20px;}
+.greet{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:16px;}
+.lamp{width:12px;height:12px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--bg-success);flex:none;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px;}
+.cards .c{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:14px;}
+.cards .c .lbl{font-size:12px;color:var(--text-2);margin-bottom:5px;}
+.cards .c .val{font-size:21px;font-weight:600;}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;}
+.chip{font-size:13px;padding:7px 13px;}
+.chip.on{background:var(--bg-accent);border-color:var(--accent);color:var(--text-accent);}
+.srch{flex:1;min-width:150px;display:flex;align-items:center;gap:8px;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:0 12px;background:var(--surface);}
+.srch input{border:none;background:transparent;flex:1;height:34px;font-size:14px;outline:none;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{text-align:left;padding:11px 12px;font-weight:600;color:var(--text-2);background:var(--surface-2);border-bottom:0.5px solid var(--border);}
+tbody td{padding:11px 12px;border-bottom:0.5px solid var(--border);}
+tbody tr:last-child td{border-bottom:none;}
+.r{text-align:right;}
+.pos{color:var(--text-success);font-weight:600;}
+.neg{color:var(--text-danger);font-weight:600;}
+.id{font-family:var(--mono);font-size:12px;color:var(--text-muted);}
+.badge{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--bg-accent);color:var(--text-accent);}
+.empty{text-align:center;padding:28px;color:var(--text-muted);}
+.legend{display:flex;align-items:center;gap:16px;margin-top:12px;font-size:12px;color:var(--text-muted);flex-wrap:wrap;}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle;}
+@keyframes sp{to{transform:rotate(360deg);}}
+.spin{display:inline-block;animation:sp .8s linear infinite;}
+.tfoot{font-size:12px;color:var(--text-muted);margin-top:14px;text-align:center;}
+</style>
+</head>
+<body>
+
+<div id="app">
+<div class="wrap">
+
+  <div class="top">
+    <div class="brand">
+      <div class="ic">&#128179;</div>
+      <div>
+        <div style="font-weight:600;">MutasiReader_Jord</div>
+        <div class="muted" style="font-size:13px;">Mutasi DANA</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span id="meta" class="muted" style="font-size:13px;">Terakhir --:-- · berikutnya 60s</span>
+      <button id="refresh"><span id="rfIcon">&#8635;</span> <span id="rfTxt">Refresh</span></button>
+    </div>
+  </div>
+
+  <div class="greet">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span id="lamp" class="lamp" title="Terhubung"></span>
+      <span>Hai, <b id="who">M Ferdiansyah</b></span>
+      <span id="lampTxt" style="font-size:12px;color:var(--text-success);">Terhubung</span>
+    </div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;">
+      <div>
+        <div style="font-size:12px;color:var(--text-2);">&#8601; Limit masuk</div>
+        <div style="font-weight:600;" id="limIn">Rp20.000.000</div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--text-2);">&#8599; Limit keluar</div>
+        <div style="font-weight:600;" id="limOut">Rp20.000.000</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="c"><div class="lbl">Saldo</div><div class="val" id="sumSaldo">Rp0</div></div>
+    <div class="c"><div class="lbl">Masuk hari ini</div><div class="val pos" id="sumIn">Rp0</div></div>
+    <div class="c"><div class="lbl">Keluar hari ini</div><div class="val neg" id="sumOut">Rp0</div></div>
+    <div class="c"><div class="lbl">Total biaya</div><div class="val" id="sumFee">Rp0</div></div>
+  </div>
+
+  <div class="bar">
+    <div style="display:flex;gap:6px;">
+      <button class="chip on" data-f="all">Semua</button>
+      <button class="chip" data-f="masuk">Masuk</button>
+      <button class="chip" data-f="keluar">Keluar</button>
+    </div>
+    <div class="srch"><span class="muted">&#128269;</span><input id="q" placeholder="Cari nama / nominal" aria-label="Cari"></div>
+    <button id="exp">&#8681; Export CSV</button>
+  </div>
+
+  <div class="card" style="overflow:hidden;">
+    <table>
+      <thead><tr>
+        <th style="width:12%;">Waktu</th>
+        <th style="width:13%;">Tipe</th>
+        <th style="width:22%;">Nama</th>
+        <th style="width:14%;" class="r">Nominal</th>
+        <th style="width:11%;" class="r">Biaya</th>
+        <th style="width:14%;" class="r">Total</th>
+        <th style="width:14%;">ID</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="legend">
+    <span>Lampu status:</span>
+    <span><span class="dot" style="background:var(--success);"></span>Terhubung</span>
+    <span><span class="dot" style="background:var(--warning);"></span>Sinyal jelek</span>
+    <span><span class="dot" style="background:var(--danger);"></span>Putus</span>
+  </div>
+
+  <div class="tfoot">Data masih contoh &mdash; siap disambung ke Firebase (mutasi dari APK MutasiReader_Jord).</div>
+
+</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // Versi 1: tanpa login (dipakai sendiri). Login/Firebase Auth bisa ditambah nanti.
+
+  // ===== Data (dummy; nanti diganti feed Firebase) =====
+  // tipe: "masuk" | "keluar". total = efek ke saldo (masuk: diterima, keluar: terpotong)
+  var MUTASI = [
+    {waktu:"17:00", tipe:"keluar", nama:"Budi Santoso",     nominal:100000, biaya:2500, total:102500, id:"TXN8850"},
+    {waktu:"16:47", tipe:"masuk",  nama:"Solihin",          nominal:50000,  biaya:0,    total:50000,  id:"TXN8842"},
+    {waktu:"16:46", tipe:"masuk",  nama:"Dial Pertiwi",     nominal:100000, biaya:0,    total:100000, id:"TXN8839"},
+    {waktu:"16:45", tipe:"masuk",  nama:"Solihin",          nominal:50000,  biaya:0,    total:50000,  id:"TXN8835"},
+    {waktu:"16:40", tipe:"keluar", nama:"Tarik ke BCA",     nominal:500000, biaya:2500, total:502500, id:"TXN8828"},
+    {waktu:"16:40", tipe:"masuk",  nama:"Rina Wulandari",   nominal:250000, biaya:1000, total:249000, id:"TXN8821"}
+  ];
+  var SALDO = 2000000;
+
+  var rp = function(n){ return "Rp" + Number(n).toLocaleString("id-ID"); };
+  var esc = function(s){ var d=document.createElement("div"); d.textContent=String(s); return d.innerHTML; };
+
+  var filter="all", query="";
+  var tbody = document.getElementById("tbody");
+
+  function visible(){
+    var q = query.trim().toLowerCase();
+    return MUTASI.filter(function(m){
+      if(filter!=="all" && m.tipe!==filter) return false;
+      if(q){
+        var hay = (m.nama + " " + m.nominal + " " + m.total + " " + m.id).toLowerCase();
+        if(hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function render(){
+    var rows = visible();
+    tbody.innerHTML = "";
+    if(rows.length===0){
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tidak ada transaksi.</td></tr>';
+    } else {
+      rows.forEach(function(m){
+        var masuk = m.tipe==="masuk";
+        var arrow = masuk ? "&#8601;" : "&#8599;";
+        var cls = masuk ? "pos" : "neg";
+        var sign = masuk ? "+" : "\u2212";
+        var tr = document.createElement("tr");
+        tr.innerHTML =
+          '<td class="muted">'+esc(m.waktu)+'</td>'+
+          '<td class="'+cls+'">'+arrow+' '+(masuk?"Masuk":"Keluar")+'</td>'+
+          '<td>'+esc(m.nama)+'</td>'+
+          '<td class="r">'+rp(m.nominal)+'</td>'+
+          '<td class="r muted">'+(m.biaya?rp(m.biaya):"-")+'</td>'+
+          '<td class="r '+cls+'">'+sign+rp(m.total)+'</td>'+
+          '<td class="id">'+esc(m.id)+'</td>';
+        tbody.appendChild(tr);
+      });
+    }
+    // summary
+    var inSum=0, outSum=0, feeSum=0;
+    MUTASI.forEach(function(m){
+      if(m.tipe==="masuk") inSum+=m.total; else outSum+=m.total;
+      feeSum += m.biaya;
+    });
+    document.getElementById("sumSaldo").textContent = rp(SALDO);
+    document.getElementById("sumIn").textContent = rp(inSum);
+    document.getElementById("sumOut").textContent = rp(outSum);
+    document.getElementById("sumFee").textContent = rp(feeSum);
+  }
+
+  // chips
+  document.querySelectorAll(".chip").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll(".chip").forEach(function(x){x.classList.remove("on");});
+      b.classList.add("on"); filter=b.dataset.f; render();
+    });
+  });
+  document.getElementById("q").addEventListener("input", function(e){ query=e.target.value; render(); });
+
+  // export CSV
+  document.getElementById("exp").addEventListener("click", function(){
+    var rows = visible();
+    var head = ["Waktu","Tipe","Nama","Nominal","Biaya","Total","ID"];
+    var lines = [head.join(",")];
+    rows.forEach(function(m){
+      lines.push([m.waktu,m.tipe,'"'+m.nama.replace(/"/g,'""')+'"',m.nominal,m.biaya,m.total,m.id].join(","));
+    });
+    var blob = new Blob(["\ufeff"+lines.join("\n")], {type:"text/csv;charset=utf-8;"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mutasi_"+new Date().toISOString().slice(0,10)+".csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // ===== refresh cycle + lamp =====
+  var lamp = document.getElementById("lamp");
+  var lampTxt = document.getElementById("lampTxt");
+  var meta = document.getElementById("meta");
+  var rfIcon = document.getElementById("rfIcon");
+  var rfTxt = document.getElementById("rfTxt");
+  var refreshBtn = document.getElementById("refresh");
+  var countdown = 60, loading = false, lastHM = "--:--";
+
+  function setLamp(state){
+    if(state==="ok"){ lamp.style.background="var(--success)"; lamp.style.boxShadow="0 0 0 3px var(--bg-success)"; lampTxt.textContent="Terhubung"; lampTxt.style.color="var(--text-success)"; lamp.title="Terhubung"; }
+    else if(state==="slow"){ lamp.style.background="var(--warning)"; lamp.style.boxShadow="0 0 0 3px var(--bg-warning)"; lampTxt.textContent="Sinyal jelek"; lampTxt.style.color="var(--text-warning)"; lamp.title="Sinyal jelek"; }
+    else { lamp.style.background="var(--danger)"; lamp.style.boxShadow="0 0 0 3px var(--bg-danger)"; lampTxt.textContent="Putus"; lampTxt.style.color="var(--text-danger)"; lamp.title="Putus"; }
+  }
+  function nowHM(){ var d=new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+
+  function doRefresh(){
+    if(loading) return;
+    loading=true; rfIcon.classList.add("spin"); rfTxt.textContent="Memuat"; refreshBtn.disabled=true;
+    setLamp("slow"); meta.textContent="Sedang memuat…";
+    // simulasi ambil data (nanti: query Firebase di sini)
+    setTimeout(function(){
+      loading=false; rfIcon.classList.remove("spin"); rfTxt.textContent="Refresh"; refreshBtn.disabled=false;
+      setLamp("ok"); countdown=60; lastHM=nowHM(); meta.textContent="Terakhir "+lastHM+" · berikutnya 60s";
+      render();
+    }, 1100);
+  }
+  refreshBtn.addEventListener("click", doRefresh);
+
+  function start(){
+    render(); setLamp("ok"); lastHM=nowHM(); meta.textContent="Terakhir "+lastHM+" · berikutnya 60s";
+    setInterval(function(){
+      if(loading) return;
+      countdown--;
+      if(countdown<=0){ doRefresh(); }
+      else { meta.textContent="Terakhir "+lastHM+" · berikutnya "+countdown+"s"; }
+    }, 1000);
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
