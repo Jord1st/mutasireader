@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <queries>
+        <package android:name="id.dana" />
+    </queries>
+
     <application
         android:label="MutasiReader_Jord"
         android:allowBackup="true"
