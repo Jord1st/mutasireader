@@ -52,7 +52,10 @@ public class ReaderService extends AccessibilityService {
     private long lastHandle = 0;
     private long lastAct = 0;
     private long lastBeat = 0;
-    private final HashSet<String> doneIds = new HashSet<>();
+    private boolean expandTried = false;
+    private boolean savedDetail = false;
+    private long detailStart = 0;
+    private final HashSet<String> doneKeys = new HashSet<>();
     private final HashSet<String> tappedSigs = new HashSet<>();
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -94,22 +97,24 @@ public class ReaderService extends AccessibilityService {
 
     // ================= DETAIL =================
     private void handleDetail(AccessibilityNodeInfo root, List<String> t, long now) {
-        boolean hasId = has(t, "ID Transaksi");
-        boolean hasFee = has(t, "Biaya Transaksi") || has(t, "Jumlah Kirim");
+        if (savedDetail) return; // udah disimpan, nunggu balik ke list
 
-        if (now - lastAct > 1200 && (!hasId || !hasFee)) {
-            if (!hasFee) clickByText(root, "Total Terima", "Total Bayar", "Total Pembayaran");
-            if (!hasId) clickByText(root, "Detail Transaksi");
+        // klik expand SEKALI aja (biar gak toggle bolak-balik)
+        if (!expandTried) {
+            clickByText(root, "Total Terima", "Total Bayar", "Total Pembayaran");
+            clickByText(root, "Detail Transaksi");
+            expandTried = true;
+            detailStart = now;
             lastAct = now;
-            log("DETAIL: expand (id=" + hasId + " fee=" + hasFee + ")");
+            log("DETAIL: expand sekali");
             return;
         }
 
-        if (!hasId) { log("DETAIL: ID blm muncul"); return; }
+        boolean hasId = has(t, "ID Transaksi");
+        // tunggu maksimal ~2.5 detik buat ID muncul; lewat itu simpan apa adanya
+        if (!hasId && now - detailStart < 2500) return;
 
-        String id = valueAfter(t, "ID Transaksi");
-        if (id == null || id.length() < 6) { log("DETAIL: ID kosong"); return; }
-        if (doneIds.contains(id)) { log("DETAIL: udah ada, back"); goBack(now); return; }
+        String id = hasId ? valueAfter(t, "ID Transaksi") : null;
 
         String headline = findHeadline(t);
         String nama = extractName(headline);
@@ -126,9 +131,16 @@ public class ReaderService extends AccessibilityService {
         String waktu = timePart(dt);
         long ts = parseTs(dt, now);
 
+        if (nama == null && total == 0) { log("DETAIL: data kosong, back"); savedDetail = true; goBack(now); return; }
+
+        boolean realId = id != null && id.length() >= 6;
+        String key = realId ? id : sanitize("k" + ts + "_" + nominal + "_" + (nama == null ? "x" : nama));
+
+        if (doneKeys.contains(key)) { log("DETAIL: udah ada, back"); savedDetail = true; goBack(now); return; }
+
         try {
             JSONObject o = new JSONObject();
-            o.put("id", id);
+            o.put("id", realId ? id : "-");
             o.put("tipe", masuk ? "masuk" : "keluar");
             o.put("nama", nama == null ? "-" : nama);
             o.put("nominal", nominal);
@@ -137,15 +149,20 @@ public class ReaderService extends AccessibilityService {
             o.put("waktu", waktu == null ? "" : waktu);
             o.put("tanggal", dt == null ? "" : dt);
             o.put("ts", ts);
-            put(DB + "/mutasi/" + enc(id) + ".json", o.toString());
-            doneIds.add(id);
+            put(DB + "/mutasi/" + enc(key) + ".json", o.toString());
+            doneKeys.add(key);
             pushedCount++;
             log("SIMPAN " + (masuk ? "masuk " : "keluar ") + nama + " Rp" + nominal
-                    + (biaya > 0 ? " fee" + biaya : ""));
+                    + (biaya > 0 ? " fee" + biaya : "") + (realId ? " +id" : " (no id)"));
         } catch (Exception e) {
             log("DETAIL: gagal parse");
         }
+        savedDetail = true;
         goBack(now);
+    }
+
+    private String sanitize(String s) {
+        return s.replaceAll("[^A-Za-z0-9_]", "");
     }
 
     private void goBack(long now) {
@@ -157,6 +174,9 @@ public class ReaderService extends AccessibilityService {
 
     // ================= LIST =================
     private void handleList(AccessibilityNodeInfo root, List<String> t, long now) {
+        // balik ke list -> reset state detail biar transaksi berikutnya fresh
+        expandTried = false;
+        savedDetail = false;
         if (!autoTap) { log("LIST (auto off)"); return; }
         if (now - lastAct < 1600) return;
 
