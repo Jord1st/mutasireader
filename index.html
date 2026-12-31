@@ -37,23 +37,13 @@ input{font-family:inherit;color:var(--text);}
 .wrap{max-width:960px;margin:0 auto;padding:20px 16px 48px;}
 .card{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;}
 .muted{color:var(--text-2);}
-.hidden{display:none !important;}
 
-/* login */
-#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;}
-#login .box{width:100%;max-width:340px;text-align:center;}
-#login .logo{width:48px;height:48px;border-radius:12px;background:var(--bg-accent);color:var(--text-accent);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:24px;}
-#login input{width:100%;height:42px;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:0 12px;background:var(--surface);margin:10px 0;font-size:15px;}
-#login button{width:100%;height:42px;background:var(--accent);color:#fff;border:none;font-size:15px;}
-#login button:hover{background:#1d4ed8;}
-#loginErr{color:var(--text-danger);font-size:13px;min-height:18px;}
-
-/* header */
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
 .brand{display:flex;align-items:center;gap:10px;}
 .brand .ic{width:36px;height:36px;border-radius:9px;background:var(--bg-accent);color:var(--text-accent);display:flex;align-items:center;justify-content:center;font-size:20px;}
+.demo{font-size:11px;background:var(--bg-warning);color:var(--text-warning);padding:2px 8px;border-radius:6px;margin-left:6px;}
 .greet{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:16px;}
-.lamp{width:12px;height:12px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--bg-success);flex:none;}
+.lamp{width:12px;height:12px;border-radius:50%;background:var(--text-muted);flex:none;}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px;}
 .cards .c{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:14px;}
 .cards .c .lbl{font-size:12px;color:var(--text-2);margin-bottom:5px;}
@@ -71,7 +61,6 @@ tbody tr:last-child td{border-bottom:none;}
 .pos{color:var(--text-success);font-weight:600;}
 .neg{color:var(--text-danger);font-weight:600;}
 .id{font-family:var(--mono);font-size:12px;color:var(--text-muted);}
-.badge{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--bg-accent);color:var(--text-accent);}
 .empty{text-align:center;padding:28px;color:var(--text-muted);}
 .legend{display:flex;align-items:center;gap:16px;margin-top:12px;font-size:12px;color:var(--text-muted);flex-wrap:wrap;}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle;}
@@ -82,28 +71,27 @@ tbody tr:last-child td{border-bottom:none;}
 </head>
 <body>
 
-<div id="app">
 <div class="wrap">
 
   <div class="top">
     <div class="brand">
       <div class="ic">&#128179;</div>
       <div>
-        <div style="font-weight:600;">MutasiReader_Jord</div>
+        <div style="font-weight:600;">MutasiReader_Jord <span id="demoBadge" class="demo" style="display:none;">mode contoh</span></div>
         <div class="muted" style="font-size:13px;">Mutasi DANA</div>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:12px;">
-      <span id="meta" class="muted" style="font-size:13px;">Terakhir --:-- · berikutnya 60s</span>
+      <span id="meta" class="muted" style="font-size:13px;">Menyambung…</span>
       <button id="refresh"><span id="rfIcon">&#8635;</span> <span id="rfTxt">Refresh</span></button>
     </div>
   </div>
 
   <div class="greet">
     <div style="display:flex;align-items:center;gap:10px;">
-      <span id="lamp" class="lamp" title="Terhubung"></span>
+      <span id="lamp" class="lamp" title="Menunggu"></span>
       <span>Hai, <b id="who">M Ferdiansyah</b></span>
-      <span id="lampTxt" style="font-size:12px;color:var(--text-success);">Terhubung</span>
+      <span id="lampTxt" style="font-size:12px;color:var(--text-muted);">Menunggu data</span>
     </div>
     <div style="display:flex;gap:20px;flex-wrap:wrap;">
       <div>
@@ -156,38 +144,48 @@ tbody tr:last-child td{border-bottom:none;}
     <span><span class="dot" style="background:var(--danger);"></span>Putus</span>
   </div>
 
-  <div class="tfoot">Data masih contoh &mdash; siap disambung ke Firebase (mutasi dari APK MutasiReader_Jord).</div>
+  <div class="tfoot">Tersambung ke Firebase &mdash; data masuk otomatis dari APK MutasiReader_Jord.</div>
 
 </div>
-</div>
 
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
 <script>
 (function(){
   "use strict";
 
-  // Versi 1: tanpa login (dipakai sendiri). Login/Firebase Auth bisa ditambah nanti.
+  var firebaseConfig = {
+    apiKey: "AIzaSyAmbIuk7HfctFKsKEy4hn4AJ_WMh0-cN4M",
+    authDomain: "mutasireader-jord.firebaseapp.com",
+    databaseURL: "https://mutasireader-jord-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "mutasireader-jord",
+    storageBucket: "mutasireader-jord.firebasestorage.app",
+    messagingSenderId: "132205065888",
+    appId: "1:132205065888:web:e70de855a5c3f413be7bc5"
+  };
 
-  // ===== Data (dummy; nanti diganti feed Firebase) =====
-  // tipe: "masuk" | "keluar". total = efek ke saldo (masuk: diterima, keluar: terpotong)
-  var MUTASI = [
-    {waktu:"17:00", tipe:"keluar", nama:"Budi Santoso",     nominal:100000, biaya:2500, total:102500, id:"TXN8850"},
-    {waktu:"16:47", tipe:"masuk",  nama:"Solihin",          nominal:50000,  biaya:0,    total:50000,  id:"TXN8842"},
-    {waktu:"16:46", tipe:"masuk",  nama:"Dial Pertiwi",     nominal:100000, biaya:0,    total:100000, id:"TXN8839"},
-    {waktu:"16:45", tipe:"masuk",  nama:"Solihin",          nominal:50000,  biaya:0,    total:50000,  id:"TXN8835"},
-    {waktu:"16:40", tipe:"keluar", nama:"Tarik ke BCA",     nominal:500000, biaya:2500, total:502500, id:"TXN8828"},
-    {waktu:"16:40", tipe:"masuk",  nama:"Rina Wulandari",   nominal:250000, biaya:1000, total:249000, id:"TXN8821"}
+  // Data contoh (tampil kalau database masih kosong / Firebase belum kebaca)
+  var DEMO = [
+    {waktu:"17:00", tipe:"keluar", nama:"Budi Santoso",   nominal:100000, biaya:2500, total:102500, id:"TXN8850", ts:6},
+    {waktu:"16:47", tipe:"masuk",  nama:"Solihin",        nominal:50000,  biaya:0,    total:50000,  id:"TXN8842", ts:5},
+    {waktu:"16:46", tipe:"masuk",  nama:"Dial Pertiwi",   nominal:100000, biaya:0,    total:100000, id:"TXN8839", ts:4},
+    {waktu:"16:45", tipe:"masuk",  nama:"Solihin",        nominal:50000,  biaya:0,    total:50000,  id:"TXN8835", ts:3},
+    {waktu:"16:40", tipe:"keluar", nama:"Tarik ke BCA",   nominal:500000, biaya:2500, total:502500, id:"TXN8828", ts:2},
+    {waktu:"16:40", tipe:"masuk",  nama:"Rina Wulandari", nominal:250000, biaya:1000, total:249000, id:"TXN8821", ts:1}
   ];
-  var SALDO = 2000000;
 
-  var rp = function(n){ return "Rp" + Number(n).toLocaleString("id-ID"); };
-  var esc = function(s){ var d=document.createElement("div"); d.textContent=String(s); return d.innerHTML; };
+  var data = DEMO.slice();   // dataset aktif
+  var usingDemo = true;
+  var akun = {nama:"M Ferdiansyah", saldo:2000000, limitMasuk:20000000, limitKeluar:20000000, lastSeen:0};
 
   var filter="all", query="";
-  var tbody = document.getElementById("tbody");
+  var $ = function(id){ return document.getElementById(id); };
+  var rp = function(n){ return "Rp" + Number(n||0).toLocaleString("id-ID"); };
+  var esc = function(s){ var d=document.createElement("div"); d.textContent=String(s==null?"":s); return d.innerHTML; };
 
   function visible(){
     var q = query.trim().toLowerCase();
-    return MUTASI.filter(function(m){
+    return data.filter(function(m){
       if(filter!=="all" && m.tipe!==filter) return false;
       if(q){
         var hay = (m.nama + " " + m.nominal + " " + m.total + " " + m.id).toLowerCase();
@@ -199,9 +197,10 @@ tbody tr:last-child td{border-bottom:none;}
 
   function render(){
     var rows = visible();
-    tbody.innerHTML = "";
+    var tb = $("tbody");
+    tb.innerHTML = "";
     if(rows.length===0){
-      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tidak ada transaksi.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="7" class="empty">'+(usingDemo?"Belum ada data dari APK.":"Tidak ada transaksi.")+'</td></tr>';
     } else {
       rows.forEach(function(m){
         var masuk = m.tipe==="masuk";
@@ -217,37 +216,59 @@ tbody tr:last-child td{border-bottom:none;}
           '<td class="r muted">'+(m.biaya?rp(m.biaya):"-")+'</td>'+
           '<td class="r '+cls+'">'+sign+rp(m.total)+'</td>'+
           '<td class="id">'+esc(m.id)+'</td>';
-        tbody.appendChild(tr);
+        tb.appendChild(tr);
       });
     }
-    // summary
     var inSum=0, outSum=0, feeSum=0;
-    MUTASI.forEach(function(m){
-      if(m.tipe==="masuk") inSum+=m.total; else outSum+=m.total;
-      feeSum += m.biaya;
+    data.forEach(function(m){
+      if(m.tipe==="masuk") inSum+=Number(m.total||0); else outSum+=Number(m.total||0);
+      feeSum += Number(m.biaya||0);
     });
-    document.getElementById("sumSaldo").textContent = rp(SALDO);
-    document.getElementById("sumIn").textContent = rp(inSum);
-    document.getElementById("sumOut").textContent = rp(outSum);
-    document.getElementById("sumFee").textContent = rp(feeSum);
+    $("sumSaldo").textContent = rp(akun.saldo);
+    $("sumIn").textContent = rp(inSum);
+    $("sumOut").textContent = rp(outSum);
+    $("sumFee").textContent = rp(feeSum);
+    $("who").textContent = akun.nama || "-";
+    $("limIn").textContent = rp(akun.limitMasuk);
+    $("limOut").textContent = rp(akun.limitKeluar);
+    $("demoBadge").style.display = usingDemo ? "" : "none";
   }
 
-  // chips
+  function setLamp(state, text){
+    var lamp = $("lamp"), t = $("lampTxt");
+    var map = {ok:["--success","--text-success"], slow:["--warning","--text-warning"], down:["--danger","--text-danger"], wait:["--text-muted","--text-muted"]};
+    var c = map[state] || map.wait;
+    lamp.style.background = "var("+c[0]+")";
+    lamp.title = text; t.textContent = text; t.style.color = "var("+c[1]+")";
+  }
+
+  function hm(ts){ var d=new Date(ts); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+
+  function updateStatus(){
+    if(usingDemo){ setLamp("wait","Menunggu data"); $("meta").textContent = "Belum ada data"; return; }
+    var age = Date.now() - (akun.lastSeen||0);
+    if(!akun.lastSeen){ setLamp("down","Putus"); $("meta").textContent="APK belum pernah kirim"; }
+    else if(age < 90000){ setLamp("ok","Terhubung"); $("meta").textContent="APK aktif · "+hm(akun.lastSeen); }
+    else if(age < 300000){ setLamp("slow","Sinyal jelek"); $("meta").textContent="Telat · terakhir "+hm(akun.lastSeen); }
+    else { setLamp("down","Putus"); $("meta").textContent="APK offline · terakhir "+hm(akun.lastSeen); }
+  }
+
+  // chips + search
   document.querySelectorAll(".chip").forEach(function(b){
     b.addEventListener("click", function(){
       document.querySelectorAll(".chip").forEach(function(x){x.classList.remove("on");});
       b.classList.add("on"); filter=b.dataset.f; render();
     });
   });
-  document.getElementById("q").addEventListener("input", function(e){ query=e.target.value; render(); });
+  $("q").addEventListener("input", function(e){ query=e.target.value; render(); });
 
   // export CSV
-  document.getElementById("exp").addEventListener("click", function(){
+  $("exp").addEventListener("click", function(){
     var rows = visible();
     var head = ["Waktu","Tipe","Nama","Nominal","Biaya","Total","ID"];
     var lines = [head.join(",")];
     rows.forEach(function(m){
-      lines.push([m.waktu,m.tipe,'"'+m.nama.replace(/"/g,'""')+'"',m.nominal,m.biaya,m.total,m.id].join(","));
+      lines.push([m.waktu,m.tipe,'"'+String(m.nama).replace(/"/g,'""')+'"',m.nominal,m.biaya,m.total,m.id].join(","));
     });
     var blob = new Blob(["\ufeff"+lines.join("\n")], {type:"text/csv;charset=utf-8;"});
     var a = document.createElement("a");
@@ -257,46 +278,41 @@ tbody tr:last-child td{border-bottom:none;}
     URL.revokeObjectURL(a.href);
   });
 
-  // ===== refresh cycle + lamp =====
-  var lamp = document.getElementById("lamp");
-  var lampTxt = document.getElementById("lampTxt");
-  var meta = document.getElementById("meta");
-  var rfIcon = document.getElementById("rfIcon");
-  var rfTxt = document.getElementById("rfTxt");
-  var refreshBtn = document.getElementById("refresh");
-  var countdown = 60, loading = false, lastHM = "--:--";
+  // manual refresh
+  $("refresh").addEventListener("click", function(){
+    var ic=$("rfIcon"), tx=$("rfTxt"), btn=this;
+    ic.classList.add("spin"); tx.textContent="Memuat"; btn.disabled=true;
+    setTimeout(function(){ ic.classList.remove("spin"); tx.textContent="Refresh"; btn.disabled=false; updateStatus(); render(); }, 700);
+  });
 
-  function setLamp(state){
-    if(state==="ok"){ lamp.style.background="var(--success)"; lamp.style.boxShadow="0 0 0 3px var(--bg-success)"; lampTxt.textContent="Terhubung"; lampTxt.style.color="var(--text-success)"; lamp.title="Terhubung"; }
-    else if(state==="slow"){ lamp.style.background="var(--warning)"; lamp.style.boxShadow="0 0 0 3px var(--bg-warning)"; lampTxt.textContent="Sinyal jelek"; lampTxt.style.color="var(--text-warning)"; lamp.title="Sinyal jelek"; }
-    else { lamp.style.background="var(--danger)"; lamp.style.boxShadow="0 0 0 3px var(--bg-danger)"; lampTxt.textContent="Putus"; lampTxt.style.color="var(--text-danger)"; lamp.title="Putus"; }
-  }
-  function nowHM(){ var d=new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
-
-  function doRefresh(){
-    if(loading) return;
-    loading=true; rfIcon.classList.add("spin"); rfTxt.textContent="Memuat"; refreshBtn.disabled=true;
-    setLamp("slow"); meta.textContent="Sedang memuat…";
-    // simulasi ambil data (nanti: query Firebase di sini)
-    setTimeout(function(){
-      loading=false; rfIcon.classList.remove("spin"); rfTxt.textContent="Refresh"; refreshBtn.disabled=false;
-      setLamp("ok"); countdown=60; lastHM=nowHM(); meta.textContent="Terakhir "+lastHM+" · berikutnya 60s";
-      render();
-    }, 1100);
-  }
-  refreshBtn.addEventListener("click", doRefresh);
-
-  function start(){
-    render(); setLamp("ok"); lastHM=nowHM(); meta.textContent="Terakhir "+lastHM+" · berikutnya 60s";
-    setInterval(function(){
-      if(loading) return;
-      countdown--;
-      if(countdown<=0){ doRefresh(); }
-      else { meta.textContent="Terakhir "+lastHM+" · berikutnya "+countdown+"s"; }
-    }, 1000);
+  // ===== Firebase =====
+  function applyMutasi(obj){
+    if(obj && typeof obj === "object"){
+      var arr = Object.keys(obj).map(function(k){ var m=obj[k]; m.key=k; return m; });
+      arr.sort(function(a,b){ return (Number(b.ts)||0) - (Number(a.ts)||0); });
+      data = arr; usingDemo = false;
+    } else {
+      data = DEMO.slice(); usingDemo = true;
+    }
+    render(); updateStatus();
   }
 
-  start();
+  try{
+    firebase.initializeApp(firebaseConfig);
+    var db = firebase.database();
+    db.ref("akun").on("value", function(s){
+      var v = s.val();
+      if(v){ akun = Object.assign(akun, v); }
+      render(); updateStatus();
+    });
+    db.ref("mutasi").on("value", function(s){ applyMutasi(s.val()); });
+  }catch(e){
+    usingDemo = true; render(); setLamp("wait","Mode contoh (offline)"); $("meta").textContent="Firebase belum kebaca";
+  }
+
+  render();
+  updateStatus();
+  setInterval(updateStatus, 5000);
 })();
 </script>
 </body>
