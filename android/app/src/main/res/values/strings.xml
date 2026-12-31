@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_desc">Membaca layar DANA untuk tes mutasi (MutasiReader_Jord). Hanya membaca, tidak menekan tombol.</string>
+    <string name="service_desc">Membaca saldo, profil, dan riwayat transaksi di aplikasi DANA, menekan tombol navigasinya sendiri, lalu mengirim hasilnya ke website MR milik kamu. Isi aplikasi lain tidak dibaca. PIN tidak pernah diisi.</string>
 </resources>

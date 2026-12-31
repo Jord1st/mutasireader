@@ -6,100 +6,70 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.TextUtils;
 import android.view.View;
 import android.widget.Button;
-import android.widget.CompoundButton;
-import android.widget.Switch;
+import android.widget.EditText;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-
-    private TextView status;
-    private TextView log;
-    private TextView count;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private Runnable ticker;
+    private Cloud cloud;
+    private TextView status, info, log, err;
+    private View boxLogin, boxMain;
+    private Button go;
+    private final Runnable tick = new Runnable() {
+        public void run() { show(); h.postDelayed(this, 1500); }
+    };
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
         setContentView(R.layout.activity_main);
-
+        cloud = new Cloud(this);
         status = findViewById(R.id.status);
+        info = findViewById(R.id.info);
         log = findViewById(R.id.log);
-        count = findViewById(R.id.count);
+        err = findViewById(R.id.err);
+        boxLogin = findViewById(R.id.boxLogin);
+        boxMain = findViewById(R.id.boxMain);
+        go = findViewById(R.id.btnScan);
 
-        Button btnScan = findViewById(R.id.btnScan);
-        btnScan.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                Intent i = getPackageManager().getLaunchIntentForPackage("id.dana");
-                if (i != null) {
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ReaderService.beginScan();
-                    startActivity(i);
-                } else {
-                    status.setText("Aplikasi DANA tidak ditemukan di HP ini.");
-                }
-            }
+        Button login = findViewById(R.id.btnLogin);
+        login.setOnClickListener(v -> {
+            String e = ((EditText) findViewById(R.id.email)).getText().toString().trim();
+            EditText pw = findViewById(R.id.pass);
+            String p = pw.getText().toString();
+            if (e.isEmpty() || p.isEmpty()) { err.setText("Isi email dan password dulu."); return; }
+            err.setText("Masuk...");
+            login.setEnabled(false);
+            new Thread(() -> {
+                String m = "";
+                try { cloud.login(e, p); } catch (Exception x) { m = "Gagal: " + x.getMessage(); }
+                final String msg = m;
+                h.post(() -> { login.setEnabled(true); err.setText(msg); if (msg.isEmpty()) pw.setText(""); show(); });
+            }).start();
         });
-
-        Button btnSettings = findViewById(R.id.btnSettings);
-        btnSettings.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
+        go.setOnClickListener(v -> {
+            if (ReaderService.running()) ReaderService.halt();
+            else if (!ReaderService.ready()) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            else ReaderService.start();
+            show();
         });
-
-        Switch swScan = findViewById(R.id.swScan);
-        swScan.setChecked(ReaderService.scanning);
-        swScan.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean on) { ReaderService.scanning = on; }
-        });
-
-        Switch swAuto = findViewById(R.id.swAuto);
-        swAuto.setChecked(ReaderService.autoTap);
-        swAuto.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean on) { ReaderService.autoTap = on; }
-        });
-
-        Button btnRefresh = findViewById(R.id.btnRefresh);
-        btnRefresh.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { ReaderService.requestReset(); updateView(); }
-        });
+        findViewById(R.id.btnSettings).setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        findViewById(R.id.btnLogout).setOnClickListener(v -> { ReaderService.halt(); cloud.logout(); show(); });
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        updateView();
-        ticker = new Runnable() {
-            public void run() { updateView(); h.postDelayed(this, 2000); }
-        };
-        h.postDelayed(ticker, 2000);
-    }
+    @Override protected void onResume() { super.onResume(); h.post(tick); }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (ticker != null) h.removeCallbacks(ticker);
-    }
-
-    private void updateView() {
-        boolean on = isServiceEnabled();
-        status.setText(on
-                ? "Layanan AKTIF. Buka DANA > Aktivitas, biarin ngescan sendiri."
-                : "Layanan BELUM aktif. Klik tombol di bawah, nyalakan MutasiReader_Jord.");
-        count.setText("Transaksi terkirim: " + ReaderService.pushedCount);
+    private void show() {
+        boolean in = cloud.loggedIn(), ready = ReaderService.ready(), run = ReaderService.running();
+        boxLogin.setVisibility(in ? View.GONE : View.VISIBLE);
+        boxMain.setVisibility(in ? View.VISIBLE : View.GONE);
+        if (!in) { status.setText("Login pakai akun yang sama kayak di website MR."); return; }
+        status.setText(!ready ? "Aksesibilitas masih mati. Nyalain MutasiReader_Jord dulu."
+                : run ? "Lagi jalan. Biarin DANA kebuka di depan." : "Siap. Pencet Mulai Scan.");
+        go.setText(!ready ? "NYALAIN AKSESIBILITAS" : run ? "STOP" : "MULAI SCAN");
+        info.setText("Terkirim sesi ini: " + ReaderService.saved() + "\nAkun: " + cloud.email());
         log.setText(ReaderService.dumpLog());
-    }
-
-    private boolean isServiceEnabled() {
-        String flat = Settings.Secure.getString(getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (TextUtils.isEmpty(flat)) return false;
-        String n1 = getPackageName() + "/" + ReaderService.class.getName();
-        String n2 = getPackageName() + "/.ReaderService";
-        return flat.contains(n1) || flat.contains(n2);
     }
 }

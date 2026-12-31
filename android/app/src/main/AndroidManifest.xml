@@ -9,7 +9,7 @@
 
     <application
         android:label="MutasiReader_Jord"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:theme="@android:style/Theme.Material.Light">
 
         <activity
