@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
 
         Button btnRefresh = findViewById(R.id.btnRefresh);
         btnRefresh.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { updateView(); }
+            public void onClick(View v) { ReaderService.requestReset(); updateView(); }
         });
     }
 

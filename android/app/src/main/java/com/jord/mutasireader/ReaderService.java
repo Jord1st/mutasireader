@@ -29,6 +29,8 @@ public class ReaderService extends AccessibilityService {
     public static volatile boolean scanning = true;
     public static volatile boolean autoTap = true;
     public static volatile int pushedCount = 0;
+    public static volatile boolean resetRequested = false;
+    public static void requestReset() { resetRequested = true; }
 
     private static final ArrayDeque<String> LOG = new ArrayDeque<>();
     public static String dumpLog() {
@@ -64,6 +66,17 @@ public class ReaderService extends AccessibilityService {
         if (!scanning || event == null) return;
         CharSequence p = event.getPackageName();
         if (p == null || !PKG.equals(p.toString())) return;
+
+        if (resetRequested) {
+            doneKeys.clear();
+            tappedSigs.clear();
+            expandTried = false;
+            savedDetail = false;
+            pushedCount = 0;
+            synchronized (LOG) { LOG.clear(); }
+            resetRequested = false;
+            log("RESET - scan ulang dari nol");
+        }
 
         long now = System.currentTimeMillis();
         if (now - lastHandle < 700) return;
@@ -181,7 +194,7 @@ public class ReaderService extends AccessibilityService {
         if (now - lastAct < 1600) return;
 
         AccessibilityNodeInfo row = findUntappedRow(root);
-        if (row == null) { log("LIST: semua baris udah dibuka"); return; }
+        if (row == null) return;
 
         AccessibilityNodeInfo target = clickableAncestor(row);
         String label = firstText(row);
