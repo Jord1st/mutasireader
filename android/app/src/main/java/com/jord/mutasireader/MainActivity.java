@@ -30,6 +30,20 @@ public class MainActivity extends Activity {
         log = findViewById(R.id.log);
         count = findViewById(R.id.count);
 
+        Button btnScan = findViewById(R.id.btnScan);
+        btnScan.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent i = getPackageManager().getLaunchIntentForPackage("id.dana");
+                if (i != null) {
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ReaderService.beginScan();
+                    startActivity(i);
+                } else {
+                    status.setText("Aplikasi DANA tidak ditemukan di HP ini.");
+                }
+            }
+        });
+
         Button btnSettings = findViewById(R.id.btnSettings);
         btnSettings.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
