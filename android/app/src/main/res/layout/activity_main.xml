@@ -12,7 +12,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="MutasiReader_Jord — Tes"
+            android:text="MutasiReader_Jord"
             android:textSize="20sp"
             android:textStyle="bold"
             android:paddingBottom="12dp"/>
@@ -31,12 +31,37 @@
             android:layout_height="wrap_content"
             android:text="Buka Pengaturan Aksesibilitas"/>
 
+        <Switch
+            android:id="@+id/swScan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Scan aktif"
+            android:textSize="15sp"/>
+
+        <Switch
+            android:id="@+id/swAuto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Auto-buka transaksi"
+            android:textSize="15sp"/>
+
+        <TextView
+            android:id="@+id/count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Transaksi terkirim: 0"
+            android:textSize="15sp"
+            android:textStyle="bold"/>
+
         <Button
             android:id="@+id/btnRefresh"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Refresh log"/>
+            android:layout_marginTop="12dp"
+            android:text="Refresh"/>
 
         <TextView
             android:id="@+id/log"

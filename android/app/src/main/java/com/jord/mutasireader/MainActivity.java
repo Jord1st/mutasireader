@@ -3,16 +3,23 @@ package com.jord.mutasireader;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.Switch;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
 
     private TextView status;
     private TextView log;
+    private TextView count;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private Runnable ticker;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -21,12 +28,25 @@ public class MainActivity extends Activity {
 
         status = findViewById(R.id.status);
         log = findViewById(R.id.log);
+        count = findViewById(R.id.count);
 
         Button btnSettings = findViewById(R.id.btnSettings);
         btnSettings.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             }
+        });
+
+        Switch swScan = findViewById(R.id.swScan);
+        swScan.setChecked(ReaderService.scanning);
+        swScan.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { ReaderService.scanning = on; }
+        });
+
+        Switch swAuto = findViewById(R.id.swAuto);
+        swAuto.setChecked(ReaderService.autoTap);
+        swAuto.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { ReaderService.autoTap = on; }
         });
 
         Button btnRefresh = findViewById(R.id.btnRefresh);
@@ -39,24 +59,28 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateView();
+        ticker = new Runnable() {
+            public void run() { updateView(); h.postDelayed(this, 2000); }
+        };
+        h.postDelayed(ticker, 2000);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (ticker != null) h.removeCallbacks(ticker);
     }
 
     private void updateView() {
         boolean on = isServiceEnabled();
         status.setText(on
-                ? "Layanan AKTIF. Buka DANA, masuk Aktivitas, lalu balik ke sini dan klik Refresh."
+                ? "Layanan AKTIF. Buka DANA > Aktivitas, biarin ngescan sendiri."
                 : "Layanan BELUM aktif. Klik tombol di bawah, nyalakan MutasiReader_Jord.");
-
+        count.setText("Transaksi terkirim: " + ReaderService.pushedCount);
+        String info = ReaderService.lastInfo;
         String cap = ReaderService.lastCapture;
-        if (cap == null || cap.length() == 0) {
-            log.setText("Belum ada yang kebaca dari DANA.\n\n"
-                    + "Langkah:\n"
-                    + "1. Nyalakan layanan (tombol atas)\n"
-                    + "2. Buka aplikasi DANA, masuk menu Aktivitas\n"
-                    + "3. Balik ke sini, klik Refresh log");
-        } else {
-            log.setText("Terakhir baca: " + ReaderService.lastInfo + "\n\n" + cap);
-        }
+        log.setText((info == null || info.isEmpty() ? "Belum ada aktivitas." : info)
+                + (cap == null || cap.isEmpty() ? "" : "\n\nTerakhir:\n" + cap));
     }
 
     private boolean isServiceEnabled() {
